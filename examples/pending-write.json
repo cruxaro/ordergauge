@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "model": "register",
+  "operations": [
+    {"id":"store-open","client":"writer","method":"write","call":1,"input":"open"},
+    {"id":"read-open","client":"reader","method":"read","call":2,"return":4,"output":"open"},
+    {"id":"read-again","client":"reader","method":"read","call":5,"return":6,"output":"open"},
+    {"id":"store-closed","client":"other writer","method":"write","call":7,"input":"closed"}
+  ]
+}

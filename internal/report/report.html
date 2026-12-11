@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Ordergauge | Operation history</title>
+<style>
+:root { color-scheme: light; --ink: #172c34; --sub: #40555e; --line: #cdd7d8; --paper: #fff; --base: #ebf1f0; --teal: #126a66; --teal-soft: #dbefea; --rust: #843e21; --rust-soft: #f8e9dd; --blue: #215f7a; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--base); }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, select, input { color: inherit; font: inherit; }
+button, select, input { border: 1px solid #8da3a6; border-radius: 3px; background: var(--paper); }
+button { cursor: pointer; padding: .36rem .6rem; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #b86223; outline-offset: 2px; }
+.mast { background: #173841; color: #f5fcfb; padding: 1rem max(1.1rem, calc((100vw - 1380px) / 2)); }
+.mast strong { font-size: 1.14rem; letter-spacing: .035em; }
+main { max-width: 1412px; margin: auto; padding: 1.5rem 1rem 2rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.55rem, 4vw, 2.3rem); line-height: 1.15; margin-bottom: .5rem; }
+h2 { font-size: 1.18rem; }
+h3 { font-size: 1rem; }
+.description { color: var(--sub); }
+.summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: .6rem 1.4rem; padding: .78rem .9rem; margin: 1rem 0; border-left: 4px solid var(--teal); background: var(--teal-soft); }
+.summary.warn { background: var(--rust-soft); border-color: var(--rust); }
+.summary strong { font-size: 1.08rem; }
+.meta { color: var(--sub); font-size: .88rem; }
+.workspace { border: 1px solid var(--line); background: var(--paper); }
+.toolbar { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; padding: .8rem; border-bottom: 1px solid var(--line); }
+.toolbar label { display: grid; gap: .25rem; color: var(--sub); font-size: .83rem; }
+.toolbar select, .toolbar input { max-width: 16rem; padding: .34rem .5rem; height: 2.25rem; }
+.toolbar .check { display: flex; align-items: center; gap: .4rem; padding-bottom: .25rem; }
+.toolbar input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--teal); }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem); }
+.chart { min-width: 0; }
+.scroll { overflow-x: auto; border-bottom: 1px solid var(--line); }
+.timeline { min-width: 640px; }
+.axis, .lane { display: grid; grid-template-columns: 9.25rem 1fr; }
+.axis { background: #edf4f3; color: var(--sub); font-size: .78rem; border-bottom: 1px solid var(--line); }
+.axis > span, .lane > span { padding: .6rem .7rem; border-right: 1px solid var(--line); overflow-wrap: anywhere; }
+.ticks { position: relative; margin: 0 .65rem; font-variant-numeric: tabular-nums; }
+.tick { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.tick.start { transform: translate(0, -50%); }
+.tick.edge { transform: translate(-100%, -50%); }
+.horizon { position: absolute; top: 0; bottom: 0; right: 0; padding-left: .35rem; border-left: 1px dashed #819395; background: #e6edeb; color: var(--sub); display: flex; align-items: center; font-size: .73rem; }
+.lane { min-height: 3rem; border-bottom: 1px solid var(--line); }
+.lane:last-child { border-bottom: none; }
+.track { position: relative; min-height: 3rem; margin: 0 .65rem; background: repeating-linear-gradient(90deg, #e3eceb 0 1px, transparent 1px 25%); }
+.track .horizon { pointer-events: none; }
+.bar { position: absolute; top: .55rem; height: 1.85rem; min-width: .75rem; padding: 0 .3rem; background: #e0f1ee; color: #17464a; border: 1px solid #548784; white-space: nowrap; overflow: hidden; text-align: left; line-height: 1; font-size: .76rem; }
+.bar.pending { border-style: dashed; color: #53421c; border-color: #967c32; background: #fbf4d9; }
+.bar.rejected { background: var(--rust-soft); border-color: var(--rust); color: #692f17; }
+.bar[aria-pressed=true] { box-shadow: 0 0 0 2px #155c72; z-index: 3; }
+.point { position: absolute; height: 2.35rem; top: .31rem; width: 2px; background: var(--blue); pointer-events: none; z-index: 4; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; padding: .65rem .8rem; font-size: .8rem; color: var(--sub); }
+.legend span::before { content: ""; display: inline-block; width: .7rem; height: .68rem; border: 1px solid #548784; background: #e0f1ee; margin-right: .3rem; vertical-align: -.03rem; }
+.legend .pending-key::before { border: 1px dashed #967c32; background: #fbf4d9; }
+.legend .reject-key::before { background: var(--rust-soft); border-color: var(--rust); }
+.legend .point-key::before { width: 2px; background: var(--blue); border-color: var(--blue); }
+.panel { padding: 1rem; background: #f7faf9; border-left: 1px solid var(--line); min-height: 18rem; }
+.selection { margin: .7rem 0 .9rem; padding: .65rem .7rem; border-left: 3px solid #5a8892; background: var(--paper); overflow-wrap: anywhere; }
+.selection dl { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); gap: .28rem .3rem; margin: .64rem 0 0; font-size: .86rem; }
+.selection dt { color: var(--sub); }
+.selection dd { margin: 0; overflow-wrap: anywhere; }
+.sequence { display: flex; gap: .34rem; flex-wrap: wrap; padding-top: .5rem; }
+.sequence button { max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: .88rem; }
+.sequence [aria-current=true] { background: var(--teal-soft); border-color: var(--teal); }
+nav { margin-top: .7rem; display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+nav output { color: var(--sub); font-size: .87rem; }
+details { margin-top: .9rem; }
+summary { cursor: pointer; font-weight: 650; }
+details dl { margin: .5rem 0; display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; }
+details dd { margin: 0; text-align: right; }
+.empty { color: var(--sub); padding: 1rem; }
+[hidden] { display: none !important; }
+@media (max-width: 900px) { .content { grid-template-columns: 1fr; } .panel { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header class="mast"><strong>Ordergauge</strong></header>
+<main>
+<h1>Operation history</h1>
+<p class="description" id="description"></p>
+<div class="summary" id="summary"><strong id="verdict"></strong><span id="status"></span></div>
+<section class="workspace" aria-label="History workbench">
+<div class="toolbar">
+<label id="scope-control">Scope<select id="scope"><option value="full">All operations</option><option value="reduced">Counterexample</option></select></label>
+<label>Client<select id="client"><option value="">All clients</option></select></label>
+<label>Find operation<input id="search" type="search" placeholder="ID, method, or key"></label>
+<label class="check"><input id="points" type="checkbox" checked>Show sequence points</label>
+</div>
+<div class="content">
+<div class="chart">
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable event timeline">
+<div class="timeline">
+<div class="axis"><span>Client</span><div class="ticks" id="ticks"></div></div>
+<div id="lanes"></div>
+</div>
+</div>
+<div class="legend"><span>Completed</span><span class="pending-key">Pending</span><span class="reject-key">Blocked</span><span class="point-key">Sequence point</span><output id="visible-count"></output></div>
+</div>
+<aside class="panel" aria-label="Operation inspector">
+<h2>Operation inspector</h2>
+<div class="selection" id="selection" aria-live="polite"></div>
+<h3 id="sequence-title">Sequence</h3>
+<p id="sequence-note" class="meta"></p>
+<nav id="nav" aria-label="Sequence navigation">
+<button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><output id="step"></output>
+</nav>
+<div class="sequence" id="sequence"></div>
+<details><summary>Search metrics</summary><dl id="metrics"></dl></details>
+</aside>
+</div>
+</section>
+</main>
+<script type="application/json" id="report-data"><!-- REPORT_DATA --></script>
+<script>
+'use strict';
+const {history, result} = JSON.parse(document.getElementById('report-data').textContent);
+const byId = id => document.getElementById(id);
+const make = (name, text) => {
+  const el = document.createElement(name);
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+const operations = [...(history.operations || [])].sort((a,b) => a.call-b.call);
+const opsByID = new Map(operations.map(op => [op.id, op]));
+const issue = result.counterexample;
+const reduced = new Set((issue?.operations || []).map(op => op.id));
+const pending = operations.filter(op => op.return === undefined).length;
+const statuses = {
+  linearizable: ['Linearizable', 'A legal sequential witness was found.'],
+  nonlinearizable: ['Nonlinearizable', 'Every permitted ordering failed against the model.'],
+  indeterminate: ['Indeterminate', 'The search ended before it could establish a verdict.'],
+};
+const notes = {
+  work_budget: 'Work budget reached', memory_budget: 'Search memory budget reached',
+  time_budget: 'Search deadline reached', canceled: 'Search canceled', attempt_budget: 'Reduction attempt limit reached',
+};
+byId('description').textContent = history.model + ' model · ' + operations.length + ' operations · ' + pending + ' pending';
+byId('verdict').textContent = statuses[result.verdict][0];
+byId('status').textContent = statuses[result.verdict][1] + (result.reason ? ' ' + notes[result.reason] + '.' : '');
+byId('summary').classList.toggle('warn', result.verdict !== 'linearizable');
+byId('scope-control').hidden = !issue;
+if (issue) byId('scope').value = 'reduced';
+for (const client of [...new Set(operations.map(op => op.client))].sort()) {
+  const option = make('option', client);
+  option.value = client;
+  byId('client').append(option);
+}
+const metricLabels = new Map(Object.entries({
+  partitions:'Partitions', states:'States explored', work:'Work units', memo_hits:'Memo hits',
+  precedence_pruned:'Positions pruned', peak_search_bytes:'Est. peak search bytes', reduction_checks:'Reduction checks'
+}));
+for (const [key, label] of metricLabels) {
+  byId('metrics').append(make('dt',label), make('dd', new Intl.NumberFormat().format(result.stats[key])));
+}
+let selected;
+let proof, proofMap, rejects;
+function evidence(scope) {
+  const subset = scope === 'reduced';
+  const failure = issue && (subset ? issue.failure : issue.original_failure);
+  proof = result.witness || failure?.prefix || [];
+  proofMap = new Map(proof.map(item => [item.id,item]));
+  rejects = new Map((failure?.rejections || []).map(item => [item.id,item]));
+  byId('sequence-title').textContent = issue ? (subset ? 'Reduced blocked prefix' : 'Original blocked prefix') : 'Sequential witness';
+  byId('sequence-note').textContent = failure ?
+    (subset ?
+      (issue.one_minimal ? 'Deleting any one remaining operation restores linearizability.' :
+        (notes[issue.reduction_stop] || 'Reduction stopped') + '. The displayed subset remains nonlinearizable.') :
+      'One blocked ordering from the original history.') :
+    (proof.length ? 'Select a step to locate its operation and model output.' : 'This report contains no witness steps.');
+  if (failure?.blocked_after) byId('sequence-note').textContent += ' Next required return: ' + failure.blocked_after + '.';
+  const sequence = byId('sequence');
+  sequence.replaceChildren();
+  for (const [index,item] of proof.entries()) {
+    const button = make('button', (index + 1) + '. ' + item.id);
+    button.type = 'button';
+    button.dataset.proof = item.id;
+    button.addEventListener('click', () => select(item.id));
+    sequence.append(button);
+  }
+  byId('nav').hidden = proof.length === 0;
+  selected = failure?.rejections?.[0]?.id || proof[0]?.id || operations[0]?.id;
+}
+evidence(byId('scope').value);
+
+function formatValue(value) {
+  return value === undefined ? '—' : JSON.stringify(value);
+}
+function selection() {
+  const section = byId('selection');
+  section.replaceChildren();
+  const op = opsByID.get(selected);
+  if (!op) {
+    section.append(make('p','Select an operation to see its interval and response.'));
+    return;
+  }
+  section.append(make('h3',op.id));
+  const info = make('dl');
+  const fields = [['Invocation',op.method],['Client',op.client],['Key',op.key || '—'],
+    ['Interval',op.call + ' → ' + (op.return ?? 'pending')], ['Input',formatValue(op.input)],
+    ['Observed',formatValue(op.output)]];
+  const step = proofMap.get(op.id);
+  if (step) fields.push(['Model output',formatValue(step.output)],['Point', String(step.point)]);
+  const rejection = rejects.get(op.id);
+  if (rejection) fields.push(['Rejected',rejection.reason === 'output_mismatch' ? 'Output differed from the model' : 'The model disallows this step'],
+    ['Expected',formatValue(rejection.expected)]);
+  const omitted = !step && op.return === undefined && result.verdict === 'linearizable';
+  if (omitted) fields.push(['Witness','Pending invocation omitted']);
+  for (const [key,value] of fields) info.append(make('dt',key),make('dd',value));
+  section.append(info);
+}
+function select(id) {
+  selected = id;
+  selection();
+  for (const el of document.querySelectorAll('[data-operation]')) {
+    el.setAttribute('aria-pressed', String(el.dataset.operation === id));
+  }
+  for (const el of document.querySelectorAll('[data-proof]')) {
+    el.setAttribute('aria-current', String(el.dataset.proof === id));
+  }
+  const index = proof.findIndex(item => item.id === id);
+  byId('prev').disabled = index <= 0;
+  byId('next').disabled = index >= proof.length-1;
+  byId('step').textContent = (index >= 0 ? 'Step ' + (index+1) + ' of ' : '') + proof.length;
+}
+byId('prev').addEventListener('click', () => {
+  const item = proof[proof.findIndex(step => step.id === selected)-1];
+  if (item) select(item.id);
+});
+byId('next').addEventListener('click', () => {
+  const item = proof[proof.findIndex(step => step.id === selected)+1];
+  if (item) select(item.id);
+});
+
+const start = operations.length ? operations[0].call : 0;
+const lastEvent = Math.max(start, ...operations.map(op => op.return ?? op.call));
+const observed = lastEvent-start;
+const tail = pending ? Math.max(1, observed*.20) : 0;
+const duration = Math.max(1, observed+tail);
+const scale = event => 100 * (event-start)/duration;
+const offsets = new Set(Array.from({length:5}, (_,i) => Math.round(observed*i/4)));
+for (const offset of offsets) {
+  const tick = make('span', String(start+offset));
+  tick.className = 'tick';
+  if (offset === 0) tick.classList.add('start');
+  if (offset > 0 && offset === observed) tick.classList.add('edge');
+  tick.style.left = scale(start+offset) + '%';
+  byId('ticks').append(tick);
+}
+function horizon(label) {
+  const marker = make('span',label);
+  marker.className='horizon';
+  marker.style.left=scale(lastEvent)+'%';
+  if (!label) marker.setAttribute('aria-hidden','true');
+  return marker;
+}
+if (tail) {
+  const marker = horizon('Trace ends');
+  byId('ticks').prepend(marker);
+}
+function render() {
+  const client = byId('client').value;
+  const query = byId('search').value.trim().toLowerCase();
+  const scope = byId('scope').value;
+  const showPoints = byId('points').checked;
+  const visible = operations.filter(op =>
+    (scope !== 'reduced' || reduced.has(op.id)) &&
+    (!client || op.client === client) &&
+    (!query || [op.id, op.method, op.key].some(value => value?.toLowerCase().includes(query))));
+  const grouped = new Map();
+  for (const op of visible) {
+    if (!grouped.has(op.client)) grouped.set(op.client, []);
+    grouped.get(op.client).push(op);
+  }
+  const lanes = byId('lanes');
+  lanes.replaceChildren();
+  if (grouped.size === 0) {
+    const empty = make('p', 'No operations match these filters.');
+    empty.className = 'empty';
+    lanes.append(empty);
+  }
+  for (const [name, ops] of grouped) {
+    const lane = make('div');
+    lane.className = 'lane';
+    const track = make('div');
+    track.className = 'track';
+    if (tail) track.append(horizon());
+    for (const op of ops) {
+      const bar = make('button',op.id);
+      bar.type = 'button';
+      bar.className = 'bar';
+      bar.classList.toggle('pending',op.return === undefined);
+      bar.classList.toggle('rejected',rejects.has(op.id));
+      bar.dataset.operation = op.id;
+      bar.setAttribute('aria-label',op.id + ', ' + op.method + ', ' + (op.return ?? 'pending'));
+      bar.title = op.id + ' · ' + op.method;
+      const left = scale(op.call);
+      const right = op.return === undefined ? 100 : scale(op.return);
+      bar.style.left = Math.min(left,98.5) + '%';
+      bar.style.width = Math.max(1, right-left) + '%';
+      bar.addEventListener('click', () => select(op.id));
+      track.append(bar);
+      if (showPoints && proofMap.has(op.id)) {
+        const point = make('span');
+        point.className = 'point';
+        point.style.left = scale(proofMap.get(op.id).point) + '%';
+        point.setAttribute('aria-hidden','true');
+        track.append(point);
+      }
+    }
+    lane.append(make('span',name),track);
+    lanes.append(lane);
+  }
+  byId('visible-count').textContent = visible.length + ' visible';
+  if (!visible.some(op => op.id === selected)) selected = visible[0]?.id;
+  select(selected);
+}
+byId('scope').addEventListener('change', () => {
+  evidence(byId('scope').value);
+  render();
+});
+for (const id of ['client','points']) byId(id).addEventListener('change', render);
+byId('search').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>

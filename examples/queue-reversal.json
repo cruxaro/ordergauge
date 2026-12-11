@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "model": "queue",
+  "operations": [
+    {"id":"preflight","client":"auditor","method":"dequeue","call":1,"return":2,"output":null},
+    {"id":"first-job","client":"producer","method":"enqueue","call":3,"return":4,"input":"red","output":true},
+    {"id":"second-job","client":"producer","method":"enqueue","call":5,"return":6,"input":"blue","output":true},
+    {"id":"pull-second","client":"consumer","method":"dequeue","call":7,"return":9,"output":"blue"},
+    {"id":"pending-job","client":"late producer","method":"enqueue","call":8,"input":"green"}
+  ]
+}

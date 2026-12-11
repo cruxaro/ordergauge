@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "model": "queue",
+  "operations": [
+    {"id":"initial-poll","client":"poller","method":"dequeue","call":15,"return":25,"output":null},
+    {"id":"queue-red","client":"producer","method":"enqueue","call":35,"return":50,"input":"red","output":true},
+    {"id":"reported-empty","client":"worker","method":"dequeue","call":57,"return":87,"output":null},
+    {"id":"pending-blue","client":"other producer","method":"enqueue","call":61,"input":"blue"},
+    {"id":"pending-poll","client":"poller","method":"dequeue","call":93}
+  ]
+}
